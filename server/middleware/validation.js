@@ -1,10 +1,16 @@
 // Validation middleware for request data
 
 const validateRegister = (req, res, next) => {
-  const { name, email, password } = req.body;
+  const { name, email, password } = req.body || {};
 
-  // Check required fields
-  if (!name || !email || !password) {
+  if (
+    typeof name !== "string" ||
+    typeof email !== "string" ||
+    typeof password !== "string" ||
+    !name.trim() ||
+    !email.trim() ||
+    !password
+  ) {
     return res.status(400).json({
       error: "Validation Error",
       message: "Name, email, and password are required",
@@ -42,7 +48,7 @@ const validateRegister = (req, res, next) => {
 const validateLogin = (req, res, next) => {
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
     return res.status(400).json({
       error: "Validation Error",
       message: "Email and password are required",
@@ -61,7 +67,7 @@ const validateLogin = (req, res, next) => {
 };
 
 const validateProduct = (req, res, next) => {
-  const { name, category, price, description, image, badge, featured } = req.body;
+  const { name, category, price, description, image, badge, featured } = req.body || {};
 
   if (
     typeof name !== "string" ||
@@ -155,7 +161,10 @@ const validateProductUpdate = (req, res, next) => {
     "description",
     "featured",
   ];
-  const fields = Object.keys(req.body);
+  const fields =
+    req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? Object.keys(req.body)
+      : [];
 
   if (fields.length === 0 || fields.some((field) => !allowedFields.includes(field))) {
     return res.status(400).json({
@@ -220,7 +229,7 @@ const validateProductUpdate = (req, res, next) => {
 };
 
 const validateOrder = (req, res, next) => {
-  const { items, total } = req.body;
+  const { items, total } = req.body || {};
 
   if (!items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({
@@ -265,7 +274,7 @@ const validateOrder = (req, res, next) => {
 };
 
 const validateOrderStatus = (req, res, next) => {
-  const { status } = req.body;
+  const { status } = req.body || {};
 
   if (!status) {
     return res.status(400).json({
@@ -286,7 +295,7 @@ const validateOrderStatus = (req, res, next) => {
 };
 
 const validateUserStatus = (req, res, next) => {
-  const { status } = req.body;
+  const { status } = req.body || {};
 
   if (!status) {
     return res.status(400).json({

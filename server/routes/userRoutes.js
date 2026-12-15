@@ -19,21 +19,29 @@ router.get("/", protect, adminOnly, async (req, res, next) => {
 });
 
 router.patch("/:id/status", protect, adminOnly, validateUserStatus, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return res.status(404).json({ message: "User not found" });
+  }
+
   try {
     const [result] = await pool.execute(
       "UPDATE users SET status = ? WHERE id = ?",
-      [req.body.status, req.params.id]
+      [req.body.status, id]
     );
 
     if (result.affectedRows === 0) {
-      return res.status(404).json({ message: "User not found" });
+      const [existing] = await pool.execute("SELECT id FROM users WHERE id = ?", [id]);
+      if (existing.length === 0) {
+        return res.status(404).json({ message: "User not found" });
+      }
     }
 
     const [users] = await pool.execute(
       `SELECT id AS _id, id, name, email, role, status,
               created_at AS createdAt, updated_at AS updatedAt
        FROM users WHERE id = ?`,
-      [req.params.id]
+      [id]
     );
     res.json(users[0]);
   } catch (error) {
