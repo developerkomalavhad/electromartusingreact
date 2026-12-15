@@ -1,31 +1,41 @@
 const express = require("express");
-const User = require("../models/User");
+const { pool } = require("../db");
 const { protect, adminOnly } = require("../middleware/auth");
+const { validateUserStatus } = require("../middleware/validation");
 
 const router = express.Router();
 
 router.get("/", protect, adminOnly, async (req, res, next) => {
   try {
-    const users = await User.find().select("-password").sort({ createdAt: -1 });
+    const [users] = await pool.execute(
+      `SELECT id AS _id, id, name, email, role, status,
+              created_at AS createdAt, updated_at AS updatedAt
+       FROM users ORDER BY created_at DESC`
+    );
     res.json(users);
   } catch (error) {
     next(error);
   }
 });
 
-router.patch("/:id/status", protect, adminOnly, async (req, res, next) => {
+router.patch("/:id/status", protect, adminOnly, validateUserStatus, async (req, res, next) => {
   try {
-    const user = await User.findByIdAndUpdate(
-      req.params.id,
-      { status: req.body.status },
-      { new: true, runValidators: true }
-    ).select("-password");
+    const [result] = await pool.execute(
+      "UPDATE users SET status = ? WHERE id = ?",
+      [req.body.status, req.params.id]
+    );
 
-    if (!user) {
+    if (result.affectedRows === 0) {
       return res.status(404).json({ message: "User not found" });
     }
 
-    res.json(user);
+    const [users] = await pool.execute(
+      `SELECT id AS _id, id, name, email, role, status,
+              created_at AS createdAt, updated_at AS updatedAt
+       FROM users WHERE id = ?`,
+      [req.params.id]
+    );
+    res.json(users[0]);
   } catch (error) {
     next(error);
   }

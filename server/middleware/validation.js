@@ -61,9 +61,18 @@ const validateLogin = (req, res, next) => {
 };
 
 const validateProduct = (req, res, next) => {
-  const { name, category, price, description, image } = req.body;
+  const { name, category, price, description, image, badge, featured } = req.body;
 
-  if (!name || !category || !price || !description || !image) {
+  if (
+    typeof name !== "string" ||
+    typeof category !== "string" ||
+    price === undefined ||
+    typeof description !== "string" ||
+    typeof image !== "string" ||
+    !name.trim() ||
+    !description.trim() ||
+    !image.trim()
+  ) {
     return res.status(400).json({
       error: "Validation Error",
       message: "Name, category, price, description, and image are required",
@@ -85,7 +94,7 @@ const validateProduct = (req, res, next) => {
     });
   }
 
-  if (typeof price !== "number" || price <= 0) {
+  if (typeof price !== "number" || !Number.isFinite(price) || price <= 0) {
     return res.status(400).json({
       error: "Validation Error",
       message: "Price must be a positive number",
@@ -97,6 +106,114 @@ const validateProduct = (req, res, next) => {
       error: "Validation Error",
       message: "Description must be at least 10 characters",
     });
+  }
+
+  const { rating, stock } = req.body;
+  if (
+    rating !== undefined &&
+    (typeof rating !== "number" || !Number.isFinite(rating) || rating < 1 || rating > 5)
+  ) {
+    return res.status(400).json({
+      error: "Validation Error",
+      message: "Rating must be between 1 and 5",
+    });
+  }
+
+  if (stock !== undefined && (!Number.isInteger(stock) || stock < 0)) {
+    return res.status(400).json({
+      error: "Validation Error",
+      message: "Stock must be a non-negative integer",
+    });
+  }
+
+  if (badge !== undefined && typeof badge !== "string") {
+    return res.status(400).json({
+      error: "Validation Error",
+      message: "Badge must be text",
+    });
+  }
+
+  if (featured !== undefined && typeof featured !== "boolean") {
+    return res.status(400).json({
+      error: "Validation Error",
+      message: "Featured must be a boolean",
+    });
+  }
+
+  next();
+};
+
+const validateProductUpdate = (req, res, next) => {
+  const allowedFields = [
+    "name",
+    "category",
+    "price",
+    "rating",
+    "stock",
+    "image",
+    "badge",
+    "description",
+    "featured",
+  ];
+  const fields = Object.keys(req.body);
+
+  if (fields.length === 0 || fields.some((field) => !allowedFields.includes(field))) {
+    return res.status(400).json({
+      error: "Validation Error",
+      message: "Provide valid product fields to update",
+    });
+  }
+
+  const { name, category, price, rating, stock, image, badge, description, featured } =
+    req.body;
+
+  if (name !== undefined && (typeof name !== "string" || name.trim().length < 3)) {
+    return res.status(400).json({ error: "Validation Error", message: "Product name must be at least 3 characters" });
+  }
+
+  const validCategories = ["Laptop", "Mobile", "Accessory"];
+  if (category !== undefined && !validCategories.includes(category)) {
+    return res.status(400).json({
+      error: "Validation Error",
+      message: `Category must be one of: ${validCategories.join(", ")}`,
+    });
+  }
+
+  if (
+    price !== undefined &&
+    (typeof price !== "number" || !Number.isFinite(price) || price <= 0)
+  ) {
+    return res.status(400).json({ error: "Validation Error", message: "Price must be a positive number" });
+  }
+
+  if (
+    rating !== undefined &&
+    (typeof rating !== "number" ||
+      !Number.isFinite(rating) ||
+      rating < 1 ||
+      rating > 5)
+  ) {
+    return res.status(400).json({ error: "Validation Error", message: "Rating must be between 1 and 5" });
+  }
+
+  if (stock !== undefined && (!Number.isInteger(stock) || stock < 0)) {
+    return res.status(400).json({ error: "Validation Error", message: "Stock must be a non-negative integer" });
+  }
+
+  if (image !== undefined && (typeof image !== "string" || image.trim().length === 0)) {
+    return res.status(400).json({ error: "Validation Error", message: "Image is required" });
+  }
+
+  if (badge !== undefined && typeof badge !== "string") {
+    return res.status(400).json({ error: "Validation Error", message: "Badge must be text" });
+  }
+
+  if (description !== undefined && (typeof description !== "string" || description.trim().length < 10)) {
+    return res.status(400).json({ error: "Validation Error", message: "Description must be at least 10 characters" });
+  }
+
+  if (featured !== undefined && typeof featured !== "boolean") {
+    return res.status(400).json({ error: "Validation Error", message: "Featured must be a boolean" });
   }
 
   next();
@@ -112,7 +229,7 @@ const validateOrder = (req, res, next) => {
     });
   }
 
-  if (typeof total !== "number" || total <= 0) {
+  if (typeof total !== "number" || !Number.isFinite(total) || total <= 0) {
     return res.status(400).json({
       error: "Validation Error",
       message: "Total must be a positive number",
@@ -120,18 +237,26 @@ const validateOrder = (req, res, next) => {
   }
 
   // Validate each item
-  for (let item of items) {
-    if (!item.name || !item.price || !item.quantity) {
+  for (const item of items) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      typeof item.name !== "string" ||
+      !item.name.trim() ||
+      typeof item.price !== "number" ||
+      !Number.isFinite(item.price) ||
+      typeof item.quantity !== "number"
+    ) {
       return res.status(400).json({
         error: "Validation Error",
         message: "Each item must have name, price, and quantity",
       });
     }
 
-    if (item.price <= 0 || item.quantity <= 0) {
+    if (item.price <= 0 || !Number.isInteger(item.quantity) || item.quantity <= 0) {
       return res.status(400).json({
         error: "Validation Error",
-        message: "Item price and quantity must be positive",
+        message: "Item price must be positive and quantity must be a positive integer",
       });
     }
   }
@@ -185,6 +310,7 @@ module.exports = {
   validateRegister,
   validateLogin,
   validateProduct,
+  validateProductUpdate,
   validateOrder,
   validateOrderStatus,
   validateUserStatus,

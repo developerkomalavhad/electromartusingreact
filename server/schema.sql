@@ -1,0 +1,66 @@
+CREATE TABLE IF NOT EXISTS users (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(20) NOT NULL DEFAULT 'Customer',
+  status VARCHAR(20) NOT NULL DEFAULT 'Active',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY users_email_unique (email)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS products (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(200) NOT NULL,
+  category VARCHAR(30) NOT NULL,
+  price DECIMAL(12, 2) NOT NULL,
+  rating DECIMAL(3, 2) NOT NULL DEFAULT 4.5,
+  stock INT UNSIGNED NOT NULL DEFAULT 10,
+  image VARCHAR(1024) NOT NULL,
+  badge VARCHAR(100) NOT NULL DEFAULT 'New',
+  description TEXT NOT NULL,
+  featured BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY products_category_index (category),
+  KEY products_created_at_index (created_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS orders (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NULL,
+  customer VARCHAR(120) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  phone VARCHAR(50) NULL,
+  address TEXT NULL,
+  payment VARCHAR(50) NOT NULL DEFAULT 'UPI',
+  status VARCHAR(30) NOT NULL DEFAULT 'Processing',
+  item_count INT UNSIGNED NOT NULL DEFAULT 0,
+  total DECIMAL(12, 2) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY orders_created_at_index (created_at),
+  KEY orders_user_id_index (user_id),
+  CONSTRAINT orders_user_id_foreign
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_id INT UNSIGNED NOT NULL,
+  product_id INT UNSIGNED NULL,
+  name VARCHAR(200) NOT NULL,
+  price DECIMAL(12, 2) NOT NULL,
+  quantity INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY order_items_order_id_index (order_id),
+  KEY order_items_product_id_index (product_id),
+  CONSTRAINT order_items_order_id_foreign
+    FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
+  CONSTRAINT order_items_product_id_foreign
+    FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE SET NULL
+) ENGINE=InnoDB;

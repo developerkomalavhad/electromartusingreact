@@ -79,7 +79,7 @@ function AdminOrders({ orders, onUpdateStatus }) {
                     <strong>{order.customer}</strong>
                     <span className="subtext">{order.email}</span>
                   </td>
-                  <td>{order.items}</td>
+                  <td>{order.itemCount ?? order.items}</td>
                   <td>{order.payment}</td>
                   <td>{formatPrice(order.total)}</td>
                   <td>{order.date}</td>

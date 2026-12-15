@@ -8,7 +8,7 @@ This guide provides comprehensive instructions for testing the complete backend 
 
 ### Prerequisites
 - Node.js (v14+)
-- MongoDB (running on localhost:27017)
+- MySQL 5.7+ (running locally or available through the configured connection)
 - Postman (for API testing)
 
 ### Installation
@@ -20,8 +20,8 @@ npm install
 # Create .env file
 cp .env.example .env
 
-# Start MongoDB
-mongod
+# Create the configured database in MySQL if it does not exist
+mysql -u root -p -e "CREATE DATABASE electromart;"
 
 # Start backend server
 npm run server
@@ -44,10 +44,14 @@ curl http://localhost:5000/api/health
 ```json
 {
   "ok": true,
-  "mode": "mongodb",
+  "mode": "mysql",
   "database": true
 }
 ```
+
+On startup, the server creates the required tables and inserts demo data if the
+corresponding tables are empty. Configure `MYSQL_HOST`, `MYSQL_PORT`,
+`MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE` in `.env`.
 
 ---
 
@@ -362,10 +366,11 @@ app.use((req, res, next) => {
 
 ### Common Issues
 
-**MongoDB Connection Failed**
-- Ensure MongoDB is running: `mongod`
-- Check connection string in `.env`
-- Server falls back to memory mode
+**MySQL Connection Failed**
+- Ensure MySQL is running and reachable at `MYSQL_HOST:MYSQL_PORT`.
+- Create the database named by `MYSQL_DATABASE` before starting the API.
+- Verify the `.env` MySQL credentials and database permissions.
+- The server reports the connection error and exits; it does not fall back to memory storage.
 
 **JWT Token Invalid**
 - Token has expired (7 days)

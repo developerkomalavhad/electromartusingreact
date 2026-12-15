@@ -1,7 +1,5 @@
 const bcrypt = require("bcryptjs");
-const User = require("./models/User");
-const Product = require("./models/Product");
-const Order = require("./models/Order");
+const { pool } = require("./db");
 
 const products = [
   {
@@ -45,6 +43,7 @@ const products = [
     stock: 15,
     image: "lenovo",
     badge: "Student choice",
+    featured: false,
     description: "Lightweight laptop with all-day comfort for classes and projects.",
   },
   {
@@ -66,62 +65,131 @@ const products = [
     stock: 18,
     image: "vivo",
     badge: "Budget star",
+    featured: false,
     description: "Stylish everyday phone with quick charging and crisp selfies.",
   },
 ];
 
+async function ensureUser({ name, email, password, role = "Customer" }) {
+  const [users] = await pool.execute(
+    "SELECT id FROM users WHERE email = ?",
+    [email]
+  );
+  if (users.length > 0) {
+    return users[0].id;
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const [result] = await pool.execute(
+    "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)",
+    [name, email, passwordHash, role]
+  );
+  return result.insertId;
+}
+
+async function seedProducts() {
+  const [rows] = await pool.execute("SELECT COUNT(*) AS count FROM products");
+  if (rows[0].count > 0) {
+    return;
+  }
+
+  for (const product of products) {
+    await pool.execute(
+      `INSERT INTO products
+         (name, category, price, rating, stock, image, badge, description, featured)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        product.name,
+        product.category,
+        product.price,
+        product.rating,
+        product.stock,
+        product.image,
+        product.badge,
+        product.description,
+        product.featured,
+      ]
+    );
+  }
+}
+
+async function seedOrders(customerId) {
+  const [rows] = await pool.execute("SELECT COUNT(*) AS count FROM orders");
+  if (rows[0].count > 0) {
+    return;
+  }
+
+  const [productsByName] = await pool.execute(
+    "SELECT id, name, price FROM products WHERE name IN (?, ?, ?)",
+    ["iPhone 16", "HP Pavilion 15", "Dell Inspiron 14"]
+  );
+  const productMap = new Map(productsByName.map((product) => [product.name, product]));
+  const sampleOrders = [
+    {
+      userId: customerId,
+      customer: "Sample Customer",
+      email: "customer@electromart.test",
+      payment: "UPI",
+      status: "Packed",
+      total: 79900,
+      items: [{ name: "iPhone 16", price: 79900, quantity: 1 }],
+    },
+    {
+      userId: null,
+      customer: "Aarav Sharma",
+      email: "aarav@example.com",
+      payment: "Card",
+      status: "Delivered",
+      total: 112998,
+      items: [
+        { name: "HP Pavilion 15", price: 59999, quantity: 1 },
+        { name: "Dell Inspiron 14", price: 52999, quantity: 1 },
+      ],
+    },
+  ];
+
+  for (const order of sampleOrders) {
+    const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
+    const [result] = await pool.execute(
+      `INSERT INTO orders
+         (user_id, customer, email, payment, status, item_count, total)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        order.userId,
+        order.customer,
+        order.email,
+        order.payment,
+        order.status,
+        itemCount,
+        order.total,
+      ]
+    );
+
+    for (const item of order.items) {
+      const product = productMap.get(item.name);
+      await pool.execute(
+        `INSERT INTO order_items (order_id, product_id, name, price, quantity)
+         VALUES (?, ?, ?, ?, ?)`,
+        [result.insertId, product ? product.id : null, item.name, item.price, item.quantity]
+      );
+    }
+  }
+}
+
 async function seedDatabase() {
-  const adminEmail = "admin@electromart.test";
-  const existingAdmin = await User.findOne({ email: adminEmail });
-
-  if (!existingAdmin) {
-    await User.create({
-      name: "ElectroMart Admin",
-      email: adminEmail,
-      password: await bcrypt.hash("admin123", 10),
-      role: "Admin",
-      status: "Active",
-    });
-  }
-
-  if ((await Product.countDocuments()) === 0) {
-    await Product.insertMany(products);
-  }
-
-  if ((await Order.countDocuments()) === 0) {
-    const customer = await User.findOne({ email: "customer@electromart.test" });
-    const savedCustomer =
-      customer ||
-      (await User.create({
-        name: "Sample Customer",
-        email: "customer@electromart.test",
-        password: await bcrypt.hash("customer123", 10),
-        role: "Customer",
-        status: "Active",
-      }));
-
-    await Order.create([
-      {
-        customer: savedCustomer.name,
-        email: savedCustomer.email,
-        payment: "UPI",
-        status: "Packed",
-        total: 79900,
-        itemCount: 1,
-        user: savedCustomer._id,
-        items: [{ name: "iPhone 16", price: 79900, quantity: 1 }],
-      },
-      {
-        customer: "Aarav Sharma",
-        email: "aarav@example.com",
-        payment: "Card",
-        status: "Delivered",
-        total: 112998,
-        itemCount: 2,
-        items: [{ name: "HP Pavilion 15", price: 59999, quantity: 1 }],
-      },
-    ]);
-  }
+  await ensureUser({
+    name: "ElectroMart Admin",
+    email: "admin@electromart.test",
+    password: "admin123",
+    role: "Admin",
+  });
+  const customerId = await ensureUser({
+    name: "Sample Customer",
+    email: "customer@electromart.test",
+    password: "customer123",
+  });
+  await seedProducts();
+  await seedOrders(customerId);
 }
 
 module.exports = seedDatabase;
